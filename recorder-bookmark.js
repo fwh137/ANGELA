@@ -1,13 +1,21 @@
+export const RECORDER_BOOKMARK_VERSION = 'v3';
+
+// Safari runs the bookmark on recorder pages that can use legacy encodings.
+function asciiScript(source) {
+  return source.replace(/[^\x00-\x7F]/g, character => '\\u' + character.charCodeAt(0).toString(16).padStart(4, '0'));
+}
+
 export async function createRecorderBookmark(origin, path) {
   const libraryUrl = new URL('./vendor/mpegts-1.8.0.js', import.meta.url).href;
   const integrity = 'sha384-0ULWmWrXKR9cXZCzOnbU6u30SGYIR9sB/zwIXPanKhS9yOFMvpssfdX9O7agZO2A';
-  const albumCode = '(' + showRecorderAlbum.toString() + ')(...' + JSON.stringify([origin, path, libraryUrl, integrity]) + ')';
+  const args = [origin, path, libraryUrl, integrity, RECORDER_BOOKMARK_VERSION];
+  const albumCode = asciiScript('(' + showRecorderAlbum.toString() + ')(...' + JSON.stringify(args) + ')');
   try {
     const stream = new Blob([albumCode]).stream().pipeThrough(new CompressionStream('gzip'));
     const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
     const compressed = btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));
     const bootstrap = 'void(' + launchAlbum.toString().replace(/\n\s*/g, ' ') + ')(' + JSON.stringify(compressed) + ')';
-    return 'javascript:' + encodeURIComponent(bootstrap);
+    return 'javascript:' + encodeURIComponent(asciiScript(bootstrap));
   } catch {
     return 'javascript:' + encodeURIComponent(albumCode);
   }
@@ -18,7 +26,7 @@ async function launchAlbum(encoded) {
     const bytes = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
     const code = await new Response(stream).arrayBuffer();
-    const address = URL.createObjectURL(new Blob(['\uFEFF', code], { type: 'text/javascript;charset=utf-8' }));
+    const address = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
     const script = document.createElement('script');
     const clean = () => { URL.revokeObjectURL(address); script.remove(); };
     script.onload = clean;
@@ -30,7 +38,7 @@ async function launchAlbum(encoded) {
   }
 }
 
-function showRecorderAlbum(origin, path, libraryUrl, integrity) {
+function showRecorderAlbum(origin, path, libraryUrl, integrity, version) {
   if (location.origin !== origin || location.pathname.replace(/\/+$/, '') !== path || location.search) {
     alert('請先在 Safari 開啟紀錄器的影片目錄，再使用 ANGELA 唯讀書籤。');
     return;
@@ -65,6 +73,7 @@ function showRecorderAlbum(origin, path, libraryUrl, integrity) {
   close.addEventListener('click', () => dialog.close());
   heading.append(title, close);
   const summary = create('p', clips.size ? '目前目錄有 ' + clips.size + ' 段影片。' : '目前目錄沒有符合格式的影片。');
+  summary.append(create('small', ' ' + version, 'color:#b5c1b5;'));
   const preview = create('section', '', 'margin:.5rem 0 1rem;');
   preview.hidden = true;
   const video = create('video', '', 'display:block;width:100%;aspect-ratio:16/9;max-height:52vh;background:#080b08;');

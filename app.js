@@ -1,4 +1,4 @@
-import { createRecorderBookmark } from './recorder-bookmark.js';
+import { createRecorderBookmark, RECORDER_BOOKMARK_VERSION } from './recorder-bookmark.js?v=3';
 import { initLocalTsPlayer } from './local-ts.js';
 
 const DIRECTORY = new URL('http://192.168.1.254/NOVATEK/MOVIE');
@@ -313,9 +313,9 @@ $('#read-firmware').addEventListener('click', readFirmware);
 
 const bookmarkCode = $('#bookmark-code');
 const copyBookmark = $('#copy-bookmark');
-copyBookmark.disabled = true;
 createRecorderBookmark(DIRECTORY.origin, DIRECTORY.pathname).then(code => {
   bookmarkCode.value = code;
+  copyBookmark.textContent += ' ' + RECORDER_BOOKMARK_VERSION;
   copyBookmark.disabled = false;
 });
 copyBookmark.addEventListener('click', async () => {
