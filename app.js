@@ -1,0 +1,241 @@
+const DIRECTORY = new URL('http://192.168.1.254/NOVATEK/MOVIE');
+const CLIP_PATTERN = /^\d{4}_\d{4}_\d{6}_\d+([AB])\.TS$/i;
+const STORAGE_KEY = 'angela-1080ts-latest-directory';
+const $ = selector => document.querySelector(selector);
+
+const tabs = [...document.querySelectorAll('.tabs a')];
+const filters = [...document.querySelectorAll('[data-channel]')];
+const connectButtons = [$('#refresh'), $('#test-connection')];
+const list = $('#clips');
+const empty = $('#empty');
+const search = $('#search');
+const stampFormatter = new Intl.DateTimeFormat('zh-TW', {
+  month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false
+});
+let snapshot = readStoredDirectory();
+let connection = snapshot ? 'cached' : 'idle';
+let lastAttempt = 0;
+let selectedChannel = 'all';
+let newestFirst = true;
+
+function applyRoute() {
+  const section = location.hash === '#connection' ? 'connection' : 'videos';
+  $('#videos').hidden = section !== 'videos';
+  $('#connection').hidden = section !== 'connection';
+  for (const link of tabs) {
+    if (link.hash === '#' + section) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  document.title = section === 'connection'
+    ? 'ANGELA 1080 TS · 連線與診斷' : 'ANGELA 1080 TS · 行車錄影';
+}
+
+function readStoredDirectory() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (!saved || !Number.isFinite(saved.updatedAt) || !Array.isArray(saved.clips)) return null;
+    const clips = saved.clips.filter(clip => clip && typeof clip.name === 'string' && CLIP_PATTERN.test(clip.name)
+      && typeof clip.size === 'string' && typeof clip.time === 'string');
+    return { updatedAt: saved.updatedAt, clips };
+  } catch {
+    return null;
+  }
+}
+
+function readClipRows(html) {
+  // Read text from an inert template. Device links, forms and other nodes stay detached.
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const rows = [...template.content.querySelectorAll('table tr')];
+  const isDirectory = rows.some(row => Array.from(row.cells).slice(0, 3)
+    .map(cell => cell.textContent.trim().toLowerCase()).join(' ') === 'filename filesize filetime');
+  if (!isDirectory) throw new Error('回應無法辨識為影片清單。');
+
+  const clips = new Map();
+  for (const row of rows) {
+    const [first, size, time] = row.cells;
+    const name = first?.querySelector('a')?.textContent.trim();
+    if (!name || !CLIP_PATTERN.test(name) || !size || !time) continue;
+    clips.set(name, { name, size: size.textContent.trim(), time: time.textContent.trim() });
+  }
+  return [...clips.values()];
+}
+
+function clipUrl(name) {
+  return new URL(encodeURIComponent(name), DIRECTORY.href + '/').href;
+}
+
+function createRow(clip) {
+  const row = document.createElement('li');
+  row.className = 'clip';
+  const main = document.createElement('div');
+  main.className = 'clip-main';
+  const name = document.createElement('strong');
+  name.className = 'clip-name';
+  name.textContent = clip.name;
+  const metadata = document.createElement('div');
+  metadata.className = 'clip-meta';
+  for (const value of [clip.time, clip.size, CLIP_PATTERN.exec(clip.name)[1].toUpperCase() + ' 檔']) {
+    if (!value) continue;
+    const item = document.createElement('span');
+    item.textContent = value;
+    metadata.append(item);
+  }
+  main.append(name, metadata);
+  const download = document.createElement('a');
+  download.className = 'download';
+  download.href = clipUrl(clip.name);
+  download.target = '_blank';
+  download.rel = 'noopener noreferrer';
+  download.textContent = '下載';
+  download.setAttribute('aria-label', '下載 ' + clip.name);
+  row.append(main, download);
+  return row;
+}
+
+function renderCollection() {
+  const term = search.value.trim().toLowerCase();
+  const compactDate = term.replace(/[／/\-_]/g, '');
+  const isDate = /^\d{6,8}$/.test(compactDate);
+  const clips = (snapshot?.clips || []).filter(clip => {
+    const channel = CLIP_PATTERN.exec(clip.name)[1].toUpperCase();
+    const text = (clip.name + ' ' + clip.time).toLowerCase();
+    const match = text.includes(term) || (isDate && clip.name.replaceAll('_', '').startsWith(compactDate));
+    return (selectedChannel === 'all' || selectedChannel === channel) && match;
+  }).sort((left, right) => newestFirst
+    ? right.name.localeCompare(left.name) : left.name.localeCompare(right.name));
+  list.replaceChildren(...clips.map(createRow));
+  list.hidden = clips.length === 0;
+  empty.hidden = clips.length > 0;
+
+  const count = $('#result-count');
+  count.hidden = !snapshot;
+  count.textContent = clips.length + ' 段';
+  if (clips.length > 0) return;
+
+  if (!snapshot) {
+    $('#empty-title').textContent = connection === 'loading' ? '正在讀取影片' : '清單尚未載入';
+    $('#empty-text').textContent = connection === 'error'
+      ? '可以前往「連線與診斷」，確認 Wi-Fi 或使用已知的檔名下載。'
+      : '在 iPhone 的「設定 → Wi-Fi」加入 ANGELA SAFETY，再回來按「讀取清單」。';
+  } else if (snapshot.clips.length > 0) {
+    $('#empty-title').textContent = '沒有符合條件的影片';
+    $('#empty-text').textContent = '可清除搜尋，或切回「全部」。';
+  } else {
+    $('#empty-title').textContent = '沒有符合格式的影片';
+    $('#empty-text').textContent = '已讀取記憶卡清單。目前可列出已確認命名格式的 A／B .TS 影片。';
+  }
+}
+
+function setStatus(kind, title, detail) {
+  connection = kind;
+  $('#album-status').dataset.kind = kind;
+  $('#album-status-title').textContent = title;
+  $('#album-status-text').textContent = detail;
+  $('#diagnostic-status').textContent = title;
+  $('#diagnostic-detail').textContent = detail;
+  $('#announcement').textContent = title + '。' + detail;
+
+  $('#updated').textContent = snapshot
+    ? (kind === 'ready' ? '更新於 ' : '上次清單 · ') + stampFormatter.format(snapshot.updatedAt)
+    : '影片保存在紀錄器的記憶卡';
+  renderCollection();
+}
+
+async function readDirectory() {
+  if (connection === 'loading') return;
+  lastAttempt = Date.now();
+  for (const button of connectButtons) button.disabled = true;
+  setStatus('loading', '正在讀取', '等待紀錄器回應。');
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch(DIRECTORY, {
+      cache: 'no-store', credentials: 'omit', redirect: 'error', signal: controller.signal
+    });
+    if (!response.ok) throw new Error('紀錄器回傳 HTTP ' + response.status + '。');
+    snapshot = { updatedAt: Date.now(), clips: readClipRows(await response.text()) };
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+    } catch {
+      // The current list remains usable when storage is restricted.
+    }
+    setStatus('ready', '清單已讀取', '收到紀錄器回應，共 ' + snapshot.clips.length + ' 段符合格式的影片。');
+  } catch (error) {
+    const reason = controller.signal.aborted ? '等待紀錄器回應逾時。'
+      : error instanceof TypeError
+        ? '此頁無法讀取清單。請確認紀錄器 Wi-Fi；若原始清單可開啟，可能是瀏覽器的跨來源限制。'
+        : error.message;
+    setStatus('error', '暫時無法讀取', reason + (snapshot ? ' 目前顯示上次清單。' : ''));
+  } finally {
+    clearTimeout(timeout);
+    for (const button of connectButtons) button.disabled = false;
+  }
+}
+
+function refreshOnReturn() {
+  if (lastAttempt && !document.hidden && Date.now() - lastAttempt > 20000) readDirectory();
+}
+
+$('#original').href = DIRECTORY.href;
+for (const button of connectButtons) button.addEventListener('click', readDirectory);
+window.addEventListener('hashchange', applyRoute);
+window.addEventListener('online', refreshOnReturn);
+document.addEventListener('visibilitychange', refreshOnReturn);
+
+search.addEventListener('input', renderCollection);
+for (const filter of filters) {
+  filter.addEventListener('click', () => {
+    selectedChannel = filter.dataset.channel;
+    for (const item of filters) item.setAttribute('aria-pressed', String(item === filter));
+    renderCollection();
+  });
+}
+$('#sort').addEventListener('click', event => {
+  newestFirst = !newestFirst;
+  event.currentTarget.textContent = newestFirst ? '最新在前' : '最早在前';
+  renderCollection();
+});
+
+const filename = $('#filename');
+const manualDownload = $('#manual-download');
+const manualStatus = $('#manual-status');
+filename.addEventListener('input', () => {
+  manualDownload.hidden = true;
+  manualDownload.removeAttribute('href');
+  manualStatus.hidden = true;
+});
+$('#manual').addEventListener('submit', event => {
+  event.preventDefault();
+  const name = filename.value.trim();
+  if (!CLIP_PATTERN.test(name)) {
+    manualStatus.textContent = '請輸入清單左欄的完整 .TS 檔名。';
+    manualStatus.hidden = false;
+    return;
+  }
+  manualDownload.href = clipUrl(name);
+  manualDownload.hidden = false;
+  manualDownload.focus();
+});
+
+if (snapshot) {
+  setStatus('cached', '顯示上次清單', '按「讀取清單」確認目前的紀錄器連線。');
+} else {
+  renderCollection();
+}
+applyRoute();
+
+const offline = $('#offline');
+if ('serviceWorker' in navigator) {
+  const readyTimer = setTimeout(() => {
+    offline.textContent = '離線頁面還在準備中。';
+  }, 8000);
+  navigator.serviceWorker.register('./sw.js')
+    .then(() => navigator.serviceWorker.ready)
+    .then(() => { offline.textContent = '離線頁面已就緒。讀取影片仍須連上紀錄器。'; })
+    .catch(() => { offline.textContent = '此瀏覽器暫時無法準備離線頁面。'; })
+    .finally(() => clearTimeout(readyTimer));
+} else {
+  offline.textContent = '此瀏覽器沒有提供離線頁面功能。';
+}
