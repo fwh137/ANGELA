@@ -5,34 +5,80 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101411">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src http://192.168.1.254 blob:; media-src http://192.168.1.254 blob:; img-src 'self'; script-src 'self'; style-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src http://192.168.1.254 blob:; media-src http://192.168.1.254 blob:; img-src 'self' blob:; script-src 'self'; style-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>ANGELA 1080 TS · 行車錄影</title>
   <link rel="icon" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./app.js?bookmark=3"></script>
+  <link rel="stylesheet" href="./styles.css?layout=1">
+  <script type="module" src="./app.js?layout=1"></script>
 </head>
 <body>
   <a class="skip-link" href="#content">跳到內容</a>
   <div class="app">
     <aside class="rail">
-      <a class="brand" href="#videos" aria-label="ANGELA 影片">
+      <a class="brand" href="#camera" aria-label="ANGELA 即時影像">
         <img src="./icon-192.png" width="44" height="44" alt="">
         <span><strong>ANGELA</strong><small>1080 TS</small></span>
       </a>
       <nav class="tabs" aria-label="主要功能">
-        <a href="#videos" aria-current="page"><span class="icon icon-list" aria-hidden="true"></span>影片</a>
-        <a href="#connection"><span class="icon icon-network" aria-hidden="true"></span>連線與診斷</a>
+        <a href="#camera" aria-current="page"><span class="icon icon-camera" aria-hidden="true"></span>即時影像</a>
+        <a href="#videos"><span class="icon icon-list" aria-hidden="true"></span>記憶卡</a>
+        <a href="#local"><span class="icon icon-local" aria-hidden="true"></span>本機相簿</a>
+        <a href="#settings"><span class="icon icon-settings" aria-hidden="true"></span>設備設定</a>
+        <a href="#connection"><span class="icon icon-network" aria-hidden="true"></span>連線</a>
       </nav>
     </aside>
 
     <main class="workspace" id="content" tabindex="-1">
-      <section id="videos" aria-labelledby="videos-title">
+      <section id="camera" class="screen" aria-labelledby="camera-title">
         <header class="page-heading">
           <div>
-            <h1 id="videos-title">行車錄影</h1>
+            <h1 id="camera-title">即時影像</h1>
+            <p id="camera-connection">尚未測試連線</p>
+          </div>
+          <button class="primary" id="camera-connect" type="button">測試連線</button>
+        </header>
+        <div class="camera-layout">
+          <section class="collection camera-panel" aria-labelledby="monitor-title">
+            <header class="monitor-bar">
+              <h2 id="monitor-title">鏡頭畫面</h2>
+              <span>錄影狀態待確認</span>
+            </header>
+            <div class="monitor">
+              <span class="icon icon-camera" aria-hidden="true"></span>
+              <p>即時串流待驗證</p>
+              <a class="text-link" href="#videos">查看已錄影片</a>
+            </div>
+            <div class="control-strip" role="group" aria-label="鏡頭切換">
+              <button class="secondary" disabled>前鏡頭</button>
+              <button class="secondary" disabled>後鏡頭</button>
+              <button class="secondary" disabled>雙畫面</button>
+            </div>
+          </section>
+          <section class="diagnostic camera-controls" aria-labelledby="control-title">
+            <h2 id="control-title">拍攝控制</h2>
+            <div class="filters section-tabs" data-switch role="group" aria-label="拍攝模式">
+              <button type="button" aria-pressed="true" aria-controls="record-mode">錄影</button>
+              <button type="button" aria-pressed="false" aria-controls="photo-mode">拍照</button>
+            </div>
+            <div class="control-content" id="record-mode">
+              <p class="muted">錄影解析度與目前狀態待讀取。</p>
+              <button class="secondary" disabled>開始／停止錄影</button>
+            </div>
+            <div class="control-content" id="photo-mode" hidden>
+              <p class="muted">照片尺寸與拍照指令待驗證。</p>
+              <button class="secondary" disabled>拍照</button>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section id="videos" class="screen" aria-labelledby="videos-title" hidden>
+        <header class="page-heading">
+          <div>
+            <h1 id="videos-title">記憶卡相簿</h1>
             <p id="updated">影片保存在紀錄器的記憶卡</p>
           </div>
           <button class="primary" id="refresh" type="button">讀取清單</button>
@@ -47,7 +93,13 @@
           <span class="status-more">連線說明</span>
         </a>
 
-        <section class="collection" aria-labelledby="collection-title">
+        <div class="filters section-tabs" data-switch role="group" aria-label="記憶卡分類">
+          <button type="button" aria-pressed="true" aria-controls="recorded-media">影片</button>
+          <button type="button" aria-pressed="false" aria-controls="photo-media">照片</button>
+          <button type="button" aria-pressed="false" aria-controls="locked-media">鎖檔</button>
+          <button type="button" aria-pressed="false" aria-controls="download-media">下載</button>
+        </div>
+        <section class="collection" id="recorded-media" aria-labelledby="collection-title">
           <div class="collection-heading">
             <div class="collection-title">
               <h2 id="collection-title">影片清單</h2>
@@ -70,12 +122,91 @@
             <span class="empty-mark" aria-hidden="true"><i></i></span>
             <h3 id="empty-title">清單尚未載入</h3>
             <p id="empty-text">在 iPhone 的「設定 → Wi-Fi」加入 ANGELA SAFETY，再回來按「讀取清單」。</p>
+            <a class="text-link" href="#bookmark-help">開啟 Safari 唯讀相簿的步驟</a>
           </div>
           <ul class="clips" id="clips" aria-label="錄影片段" hidden></ul>
+          <details class="album-options">
+            <summary>縮圖與批次操作</summary>
+            <p class="muted">影片縮圖來源與批次操作待確認。可逐段試播或交由 Safari 下載。</p>
+          </details>
+        </section>
+        <section class="diagnostic" id="photo-media" hidden>
+          <h2>紀錄器照片</h2>
+          <p class="muted">照片清單、縮圖、預覽與下載需要先確認這台紀錄器的照片來源。</p>
+        </section>
+        <section class="diagnostic" id="locked-media" hidden>
+          <h2>鎖定影片</h2>
+          <p class="muted">記憶卡已看到 RO 資料夾。它與原 App 鎖檔清單的對應還待驗證。</p>
+          <div class="control-strip"><button class="secondary" disabled>鎖定</button><button class="secondary" disabled>解除鎖定</button></div>
+        </section>
+        <section class="diagnostic" id="download-media" hidden>
+          <h2>下載管理</h2>
+          <p class="muted">影片交由 Safari 下載。進度和重試請查看 Safari 的「下載項目」。使用「本機相簿」可開啟已存到手機的檔案。</p>
+          <div class="media-actions diagnostic-actions"><a class="secondary" href="#local">開啟本機相簿</a></div>
         </section>
       </section>
 
-      <section id="connection" aria-labelledby="connection-title" hidden>
+      <section id="local" class="screen" aria-labelledby="local-title" hidden>
+        <header class="page-heading">
+          <div><h1 id="local-title">本機相簿</h1><p>從 iPhone「檔案」開啟已存的影片與照片。</p></div>
+        </header>
+        <div class="filters section-tabs" data-switch role="group" aria-label="本機相簿分類">
+          <button type="button" aria-pressed="true" aria-controls="local-movies">影片</button>
+          <button type="button" aria-pressed="false" aria-controls="local-photos">照片</button>
+          <button type="button" aria-pressed="false" aria-controls="local-route">GPS 軌跡</button>
+        </div>
+        <section class="diagnostic" id="local-movies" aria-labelledby="local-movies-title">
+          <h2 id="local-movies-title">播放本機影片</h2>
+          <label class="sr-only" for="local-ts-file">選擇本機影片</label>
+          <input id="local-ts-file" type="file">
+          <p class="muted" id="local-ts-status" role="status" hidden></p>
+          <video id="local-ts-video" controls playsinline disableremoteplayback preload="none" aria-label="本機影片播放器" hidden></video>
+        </section>
+        <section class="diagnostic" id="local-photos" hidden>
+          <h2>查看本機照片</h2>
+          <label class="sr-only" for="local-photo-file">選擇本機照片</label>
+          <input id="local-photo-file" type="file" accept="image/*">
+          <p class="muted" id="local-photo-status" role="status" hidden></p>
+          <img id="local-photo" alt="選取的本機照片" hidden>
+        </section>
+        <section class="diagnostic" id="local-route" hidden>
+          <h2>GPS 軌跡與地圖</h2>
+          <p class="muted">待確認 1080 TS 的座標與車速資料格式，再接上影片時間軸與地圖。</p>
+        </section>
+      </section>
+
+      <section id="settings" class="screen" aria-labelledby="settings-title" hidden>
+        <header class="page-heading">
+          <div><h1 id="settings-title">設備設定</h1><p>選取項目可查看適用條件與驗證狀態。</p></div>
+        </header>
+        <div class="settings-grid">
+          <section class="diagnostic">
+            <h2>錄影</h2>
+            <div data-settings="video"></div>
+          </section>
+          <section class="diagnostic">
+            <h2>照片</h2>
+            <div data-settings="photo"></div>
+          </section>
+          <section class="diagnostic">
+            <h2>系統與 Wi-Fi</h2>
+            <div data-settings="system"></div>
+          </section>
+          <section class="diagnostic">
+            <h2>記憶卡與韌體</h2>
+            <dl class="device"><div><dt>韌體版本</dt><dd><code data-firmware>尚未讀取</code></dd></div></dl>
+            <div class="media-actions diagnostic-actions"><button class="secondary" type="button" data-read-firmware>讀取韌體版本</button><a class="text-link" href="#connection">連線診斷</a></div>
+            <p class="muted" data-firmware-status role="status" hidden></p>
+            <div data-settings="storage"></div>
+          </section>
+          <section class="diagnostic">
+            <h2>進階影像</h2>
+            <div data-settings="advanced"></div>
+          </section>
+        </div>
+      </section>
+
+      <section id="connection" class="screen" aria-labelledby="connection-title" hidden>
         <header class="page-heading">
           <div>
             <h1 id="connection-title">連線與診斷</h1>
@@ -90,14 +221,19 @@
             <div><dt>設備位址</dt><dd><code>192.168.1.254</code></dd></div>
             <div><dt>影片目錄</dt><dd><code>/NOVATEK/MOVIE</code></dd></div>
             <div><dt>清單狀態</dt><dd id="diagnostic-status">尚未讀取</dd></div>
-            <div><dt>韌體版本</dt><dd><code id="firmware-version">尚未讀取</code></dd></div>
+            <div><dt>韌體版本</dt><dd><code id="firmware-version" data-firmware>尚未讀取</code></dd></div>
           </dl>
           <p class="muted" id="diagnostic-detail">在 iPhone「設定 → Wi-Fi」手動加入 ANGELA SAFETY，再回來測試連線。</p>
           <div class="media-actions diagnostic-actions">
-            <button class="secondary" type="button" id="read-firmware">讀取韌體版本</button>
+            <button class="secondary" type="button" id="read-firmware" data-read-firmware>讀取韌體版本</button>
             <a class="text-link" id="firmware-direct" target="_blank" rel="noopener noreferrer" hidden>直接開啟版本查詢</a>
           </div>
-          <p class="muted" id="firmware-status" role="status" hidden></p>
+          <p class="muted" id="firmware-status" role="status" data-firmware-status hidden></p>
+          <details>
+            <summary>搜尋、加入與重新連線</summary>
+            <p class="muted">在手機的 Wi-Fi 設定搜尋並加入 ANGELA SAFETY，再回到此頁測試連線。從背景回到網頁時會重新讀取之前測試過的連線。</p>
+            <button class="secondary" type="button" id="retry-connection">重新連線</button>
+          </details>
         </section>
 
         <section class="diagnostic" id="same-origin" aria-labelledby="same-origin-title">
@@ -140,18 +276,6 @@
         </section>
 
         <section class="diagnostic">
-          <h2>本機影片播放測試</h2>
-          <details id="local-ts-panel">
-            <summary>試播手機裡的 .TS</summary>
-            <p class="muted">選一段已下載的 .TS，測試 Safari 能否重新封裝並播放。影片只在手機上處理。</p>
-            <label class="sr-only" for="local-ts-file">選擇已下載的 .TS 影片</label>
-            <input id="local-ts-file" type="file">
-            <p class="muted" id="local-ts-status" role="status" hidden></p>
-            <video id="local-ts-video" controls playsinline disableremoteplayback preload="none" aria-label="本機 TS 試播播放器" hidden></video>
-          </details>
-        </section>
-
-        <section class="diagnostic">
           <h2>加入 iPhone 主畫面</h2>
           <p class="muted">在 Safari 開啟本站，點「分享 → 加入主畫面」。</p>
           <p class="muted" id="offline">正在準備離線頁面…</p>
@@ -173,6 +297,15 @@
       <p class="muted" id="preview-status" role="status"></p>
       <a id="preview-download" class="download" target="_blank" rel="noopener noreferrer">下載</a>
     </div>
+    <details>
+      <summary>影片管理</summary>
+      <p class="muted">鎖定、解除鎖定與刪除需要另行確認。</p>
+      <div class="control-strip">
+        <button class="secondary" disabled>鎖定</button>
+        <button class="secondary" disabled>解除鎖定</button>
+        <button class="secondary" disabled>刪除影片</button>
+      </div>
+    </details>
   </dialog>
 </body>
 </html>

@@ -22,8 +22,7 @@ function loadMpegts() {
   return libraryLoad;
 }
 
-export function initLocalTsPlayer() {
-  const panel = document.querySelector('#local-ts-panel');
+export function initLocalMedia() {
   const input = document.querySelector('#local-ts-file');
   const status = document.querySelector('#local-ts-status');
   const video = document.querySelector('#local-ts-video');
@@ -37,7 +36,10 @@ export function initLocalTsPlayer() {
     try {
       previous.player?.destroy();
     } finally {
-      if (previous.url) URL.revokeObjectURL(previous.url);
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      URL.revokeObjectURL(previous.url);
     }
   }
 
@@ -62,23 +64,31 @@ export function initLocalTsPlayer() {
     input.value = '';
     if (!file) return;
     release();
-    if (!/\.ts$/i.test(file.name) || !file.size) {
-      report('請選擇一個非空白的 .TS 檔。');
+    const isTs = /\.ts$/i.test(file.name);
+    if (!file.size || (!isTs && !/\.(mp4|mov|m4v|webm)$/i.test(file.name))) {
+      report('請選擇非空白的 TS、MP4、MOV、M4V 或 WebM 影片。');
       return;
     }
 
-    const session = { player: null, url: null };
+    const session = { player: null, url: URL.createObjectURL(file) };
     active = session;
     report('正在準備本機影片…');
     try {
+      if (!isTs) {
+        video.src = session.url;
+        video.hidden = false;
+        report('影片已開啟。請按播放器的播放鍵。');
+        await video.play().catch(() => {});
+        return;
+      }
       const mpegts = await loadMpegts();
       if (active !== session) return;
       if (!mpegts.isSupported()) {
+        release();
         report('這個瀏覽器未提供轉封裝播放所需的影片功能。');
         return;
       }
 
-      session.url = URL.createObjectURL(file);
       session.player = mpegts.createPlayer({
         type: 'mpegts', isLive: false, url: session.url, filesize: file.size
       }, { enableWorker: false, enableWorkerForMSE: false });
@@ -100,10 +110,44 @@ export function initLocalTsPlayer() {
     }
   });
 
-  panel.addEventListener('toggle', () => {
-    if (!panel.open) {
-      release();
-      report('');
+  const photoInput = document.querySelector('#local-photo-file');
+  const photoStatus = document.querySelector('#local-photo-status');
+  const photo = document.querySelector('#local-photo');
+  let photoUrl;
+
+  function releasePhoto() {
+    photo.hidden = true;
+    photo.removeAttribute('src');
+    photoStatus.hidden = true;
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    photoUrl = null;
+  }
+
+  photoInput.addEventListener('change', async () => {
+    const file = photoInput.files[0];
+    photoInput.value = '';
+    if (!file) return;
+    releasePhoto();
+    const url = URL.createObjectURL(file);
+    photoUrl = url;
+    photo.src = url;
+    try {
+      await photo.decode();
+      if (photoUrl === url) photo.hidden = false;
+    } catch {
+      if (photoUrl === url) {
+        releasePhoto();
+        photoStatus.textContent = '瀏覽器無法開啟這張照片。';
+        photoStatus.hidden = false;
+      }
     }
   });
+
+  return {
+    release() {
+      release();
+      report('');
+      releasePhoto();
+    }
+  };
 }

@@ -1,5 +1,5 @@
 import { createRecorderBookmark, RECORDER_BOOKMARK_VERSION } from './recorder-bookmark.js?v=3';
-import { initLocalTsPlayer } from './local-ts.js';
+import { initLocalMedia } from './local-ts.js?layout=1';
 
 const DIRECTORY = new URL('http://192.168.1.254/NOVATEK/MOVIE');
 const VERSION_QUERY = new URL('/?custom=1&cmd=3012', DIRECTORY);
@@ -8,8 +8,10 @@ const STORAGE_KEY = 'angela-1080ts-latest-directory';
 const $ = selector => document.querySelector(selector);
 
 const tabs = [...document.querySelectorAll('.tabs a')];
+const screens = [...document.querySelectorAll('.workspace > .screen')];
 const filters = [...document.querySelectorAll('[data-channel]')];
-const connectButtons = [$('#refresh'), $('#test-connection')];
+const connectButtons = [$('#refresh'), $('#test-connection'), $('#camera-connect'), $('#retry-connection')];
+const firmwareButtons = [...document.querySelectorAll('[data-read-firmware]')];
 const list = $('#clips');
 const empty = $('#empty');
 const search = $('#search');
@@ -26,15 +28,99 @@ let newestFirst = true;
 let activePreview = null;
 
 function applyRoute() {
-  const section = location.hash === '#connection' ? 'connection' : 'videos';
-  $('#videos').hidden = section !== 'videos';
-  $('#connection').hidden = section !== 'connection';
+  const bookmarkHelp = location.hash === '#bookmark-help';
+  const target = bookmarkHelp ? '#connection' : location.hash;
+  const page = screens.find(screen => '#' + screen.id === target) || screens[0];
+  for (const screen of screens) screen.hidden = screen !== page;
   for (const link of tabs) {
-    if (link.hash === '#' + section) link.setAttribute('aria-current', 'page');
+    if (link.hash === '#' + page.id) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  document.title = section === 'connection'
-    ? 'ANGELA 1080 TS · 連線與診斷' : 'ANGELA 1080 TS · 行車錄影';
+  document.title = 'ANGELA 1080 TS · ' + page.querySelector('h1').textContent;
+  if (page.id !== 'local') localMedia.release();
+  if (bookmarkHelp) {
+    $('#bookmark-help').open = true;
+    $('#bookmark-help').scrollIntoView();
+  } else {
+    window.scrollTo(0, 0);
+  }
+}
+
+const settingsCatalog = {
+  video: [
+    ['影片解析度', '讀取目前解析度與支援的前後鏡頭組合。'],
+    ['循環錄影', '確認可選的片段長度。'],
+    ['間隔錄影', '確認縮時錄影選項與間隔。'],
+    ['錄音', '確認目前的錄音開關。'],
+    ['寬動態範圍（WDR）', '確認此韌體提供的選項。'],
+    ['曝光補償', '確認錄影適用的曝光級距。'],
+    ['日期標籤', '確認影片時間浮水印開關。'],
+    ['碰撞感應', '確認靈敏度選項及自動保護影片的行為。'],
+    ['開機錄影', '確認通電後的錄影設定。'],
+    ['車速紀錄', '確認 GPS 車速記錄與畫面標籤。']
+  ],
+  photo: [
+    ['照片尺寸', '確認有效的照片尺寸。'],
+    ['間隔拍照', '確認是否提供定時拍照與間隔。'],
+    ['延時拍攝', '確認自拍倒數及時間選項。'],
+    ['拍攝方式', '確認單張等可用的拍攝模式。'],
+    ['連拍', '確認是否支援連拍及張數。'],
+    ['白平衡', '確認可用的白平衡模式。'],
+    ['曝光補償', '確認照片適用的曝光級距。']
+  ],
+  system: [
+    ['日期與時間同步', '先讀取紀錄器時間，再確認同步方式。'],
+    ['自動關機', '確認觸發條件與時間選項。'],
+    ['按鍵聲音', '確認紀錄器提示音開關。'],
+    ['語種選擇', '確認設備是否提供 IPA 設定表中的語言選項。'],
+    ['相機語言', '確認設備端顯示語言及可用項目。'],
+    ['TV 模式', '確認此型號是否提供訊號制式選項。'],
+    ['Wi-Fi 名稱與密碼', '確認可讀欄位。變更 Wi-Fi 需要另行確認。'],
+    ['電量與供電狀態', '確認此型號是否提供電量或供電狀態。'],
+    ['恢復原廠設定', '會改變設備設定，執行需要另行確認。', '還原設定']
+  ],
+  storage: [
+    ['記憶卡容量', '先確認剩餘空間查詢的回應格式與單位，再核對是否提供總容量。'],
+    ['格式化記憶卡', '會清除記憶卡，執行需要另行確認。', '格式化記憶卡']
+  ],
+  advanced: [
+    ['陀螺儀', '確認現有韌體是否提供陀螺儀選項。'],
+    ['防手震', '確認可用的影像防抖模式。'],
+    ['色彩', '確認可用的色彩選項。'],
+    ['銳利度', '確認細節銳化級距。'],
+    ['感光度', '確認可用的 ISO 選項。'],
+    ['測光', '確認可用的測光模式。'],
+    ['光源頻率', '確認防閃爍頻率的可選項。'],
+    ['補光', '確認此型號是否提供補光控制。'],
+    ['望遠模式', '確認此型號是否提供望遠選項。'],
+    ['移動偵測', '確認韌體是否支援及會觸發哪些錄影行為。']
+  ]
+};
+
+for (const group of document.querySelectorAll('[data-settings]')) {
+  for (const [label, explanation, action] of settingsCatalog[group.dataset.settings]) {
+    const details = document.createElement('details');
+    details.className = 'setting';
+    const summary = document.createElement('summary');
+    const name = document.createElement('span');
+    name.textContent = label;
+    const status = document.createElement('small');
+    status.textContent = action ? '需確認' : '待實機驗證';
+    summary.append(name, status);
+    const description = document.createElement('p');
+    description.className = 'muted';
+    description.textContent = explanation;
+    details.append(summary, description);
+    if (action) {
+      const button = document.createElement('button');
+      button.className = 'secondary';
+      button.type = 'button';
+      button.textContent = action;
+      button.disabled = true;
+      details.append(button);
+    }
+    group.append(details);
+  }
 }
 
 function readStoredDirectory() {
@@ -134,9 +220,15 @@ function openPreview(name) {
   });
 }
 
-function createRow(clip) {
+function createRow(clip, startsDate) {
   const row = document.createElement('li');
   row.className = 'clip';
+  if (startsDate) {
+    const date = document.createElement('span');
+    date.className = 'clip-date';
+    date.textContent = clip.name.slice(0, 4) + '/' + clip.name.slice(5, 7) + '/' + clip.name.slice(7, 9);
+    row.append(date);
+  }
   const main = document.createElement('div');
   main.className = 'clip-main';
   const name = document.createElement('strong');
@@ -182,7 +274,8 @@ function renderCollection() {
     return (selectedChannel === 'all' || selectedChannel === channel) && match;
   }).sort((left, right) => newestFirst
     ? right.name.localeCompare(left.name) : left.name.localeCompare(right.name));
-  list.replaceChildren(...clips.map(createRow));
+  list.replaceChildren(...clips.map((clip, index) => createRow(clip,
+    clip.name.slice(0, 9) !== clips[index - 1]?.name.slice(0, 9))));
   list.hidden = clips.length === 0;
   empty.hidden = clips.length > 0;
 
@@ -211,6 +304,7 @@ function setStatus(kind, title, detail) {
   $('#album-status-title').textContent = title;
   $('#album-status-text').textContent = detail;
   $('#diagnostic-status').textContent = title;
+  $('#camera-connection').textContent = title;
   $('#diagnostic-detail').textContent = detail;
   $('#announcement').textContent = title + '。' + detail;
 
@@ -280,25 +374,27 @@ function parseFirmwareVersion(body) {
 }
 
 async function readFirmware() {
-  const button = $('#read-firmware');
-  const version = $('#firmware-version');
-  const status = $('#firmware-status');
+  if (firmwareButtons[0].disabled) return;
+  const versions = document.querySelectorAll('[data-firmware]');
+  const statuses = document.querySelectorAll('[data-firmware-status]');
   const fallback = $('#firmware-direct');
-  button.disabled = true;
-  version.textContent = '讀取中…';
-  status.hidden = true;
+  for (const button of firmwareButtons) button.disabled = true;
+  for (const version of versions) version.textContent = '讀取中…';
+  for (const status of statuses) status.hidden = true;
   fallback.hidden = true;
   try {
-    version.textContent = parseFirmwareVersion(await readDeviceText(VERSION_QUERY));
-    status.textContent = '已從紀錄器讀取韌體版本。';
+    const result = parseFirmwareVersion(await readDeviceText(VERSION_QUERY));
+    for (const version of versions) version.textContent = result;
+    for (const status of statuses) status.textContent = '已從紀錄器讀取韌體版本。';
   } catch (error) {
-    version.textContent = '讀取失敗';
-    status.textContent = error instanceof TypeError
+    for (const version of versions) version.textContent = '讀取失敗';
+    const detail = error instanceof TypeError
       ? '此頁無法讀取版本。確認已加入紀錄器 Wi-Fi，再試直接開啟查詢。' : error.message;
+    for (const status of statuses) status.textContent = detail;
     fallback.hidden = false;
   } finally {
-    status.hidden = false;
-    button.disabled = false;
+    for (const status of statuses) status.hidden = false;
+    for (const button of firmwareButtons) button.disabled = false;
   }
 }
 
@@ -309,7 +405,7 @@ function refreshOnReturn() {
 $('#original').href = DIRECTORY.href;
 $('#recorder-directory').href = DIRECTORY.href;
 $('#firmware-direct').href = VERSION_QUERY.href;
-$('#read-firmware').addEventListener('click', readFirmware);
+for (const button of firmwareButtons) button.addEventListener('click', readFirmware);
 
 const bookmarkCode = $('#bookmark-code');
 const copyBookmark = $('#copy-bookmark');
@@ -379,13 +475,27 @@ previewDialog.addEventListener('close', () => {
   if (!previewDialog.open) releasePreview();
 });
 
+const localMedia = initLocalMedia();
+for (const group of document.querySelectorAll('[data-switch]')) {
+  const buttons = [...group.querySelectorAll('button[aria-controls]')];
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      if (button.getAttribute('aria-pressed') === 'true') return;
+      for (const item of buttons) {
+        item.setAttribute('aria-pressed', String(item === button));
+        document.getElementById(item.getAttribute('aria-controls')).hidden = item !== button;
+      }
+      if (group.closest('#local')) localMedia.release();
+    });
+  }
+}
+
 if (snapshot) {
   setStatus('cached', '顯示上次清單', '按「讀取清單」確認目前的紀錄器連線。');
 } else {
   renderCollection();
 }
 applyRoute();
-initLocalTsPlayer();
 
 const offline = $('#offline');
 if ('serviceWorker' in navigator) {

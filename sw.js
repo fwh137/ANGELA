@@ -1,8 +1,8 @@
-const CACHE = 'angela-1080-ts-shell-v9';
+const CACHE = 'angela-1080-ts-shell-v10';
 const base = self.registration.scope;
 const index = new URL('./index.html', base).href;
 const shell = new Set([
-  './', './index.html', './styles.css', './app.js?bookmark=3', './recorder-bookmark.js?v=3', './local-ts.js', './vendor/mpegts-1.8.0.js', './manifest.webmanifest',
+  './', './index.html', './styles.css?layout=1', './app.js?layout=1', './recorder-bookmark.js?v=3', './local-ts.js?layout=1', './vendor/mpegts-1.8.0.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png'
 ].map(path => new URL(path, base).href));
 
