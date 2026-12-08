@@ -18,7 +18,7 @@ async function launchAlbum(encoded) {
     const bytes = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
     const code = await new Response(stream).arrayBuffer();
-    const address = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+    const address = URL.createObjectURL(new Blob(['\uFEFF', code], { type: 'text/javascript;charset=utf-8' }));
     const script = document.createElement('script');
     const clean = () => { URL.revokeObjectURL(address); script.remove(); };
     script.onload = clean;
