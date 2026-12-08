@@ -108,6 +108,8 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .preview-footer { margin-top: .8rem; }
 .diagnostic { margin-bottom: 1rem; padding: 1rem 1.15rem 1.2rem; background: var(--panel); border: 1px solid var(--line); border-radius: .9rem; }
 .diagnostic h2 { margin-bottom: .65rem; }
+.diagnostic-actions { justify-content: flex-start; margin-top: .65rem; }
+#firmware-status { margin-top: .55rem; }
 .device { margin: 0 0 .8rem; }
 .device div { display: grid; grid-template-columns: minmax(5rem, 8rem) minmax(0, 1fr); gap: .6rem; padding: .65rem 0; border-bottom: 1px solid var(--line); }
 .device dt { color: var(--muted); font-size: .94rem; }

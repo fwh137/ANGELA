@@ -90,8 +90,14 @@
             <div><dt>設備位址</dt><dd><code>192.168.1.254</code></dd></div>
             <div><dt>影片目錄</dt><dd><code>/NOVATEK/MOVIE</code></dd></div>
             <div><dt>清單狀態</dt><dd id="diagnostic-status">尚未讀取</dd></div>
+            <div><dt>韌體版本</dt><dd><code id="firmware-version">尚未讀取</code></dd></div>
           </dl>
           <p class="muted" id="diagnostic-detail">在 iPhone「設定 → Wi-Fi」手動加入 ANGELA SAFETY，再回來測試連線。</p>
+          <div class="media-actions diagnostic-actions">
+            <button class="secondary" type="button" id="read-firmware">讀取韌體版本</button>
+            <a class="text-link" id="firmware-direct" target="_blank" rel="noopener noreferrer" hidden>直接開啟版本查詢</a>
+          </div>
+          <p class="muted" id="firmware-status" role="status" hidden></p>
         </section>
 
         <section class="diagnostic">

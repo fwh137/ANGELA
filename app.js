@@ -1,4 +1,5 @@
 const DIRECTORY = new URL('http://192.168.1.254/NOVATEK/MOVIE');
+const VERSION_QUERY = new URL('/?custom=1&cmd=3012', DIRECTORY);
 const CLIP_PATTERN = /^\d{4}_\d{4}_\d{6}_\d+([AB])\.TS$/i;
 const STORAGE_KEY = 'angela-1080ts-latest-directory';
 const $ = selector => document.querySelector(selector);
@@ -216,20 +217,31 @@ function setStatus(kind, title, detail) {
   renderCollection();
 }
 
+async function readDeviceText(url) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch(url, {
+      cache: 'no-store', credentials: 'omit', redirect: 'error', signal: controller.signal
+    });
+    if (!response.ok) throw new Error('紀錄器回傳 HTTP ' + response.status + '。');
+    return await response.text();
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error('等待紀錄器回應逾時。');
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function readDirectory() {
   if (connection === 'loading') return;
   lastAttempt = Date.now();
   for (const button of connectButtons) button.disabled = true;
   setStatus('loading', '正在讀取', '等待紀錄器回應。');
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10000);
   try {
-    const response = await fetch(DIRECTORY, {
-      cache: 'no-store', credentials: 'omit', redirect: 'error', signal: controller.signal
-    });
-    if (!response.ok) throw new Error('紀錄器回傳 HTTP ' + response.status + '。');
-    snapshot = { updatedAt: Date.now(), clips: readClipRows(await response.text()) };
+    snapshot = { updatedAt: Date.now(), clips: readClipRows(await readDeviceText(DIRECTORY)) };
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
     } catch {
@@ -237,14 +249,53 @@ async function readDirectory() {
     }
     setStatus('ready', '清單已讀取', '收到紀錄器回應，共 ' + snapshot.clips.length + ' 段符合格式的影片。');
   } catch (error) {
-    const reason = controller.signal.aborted ? '等待紀錄器回應逾時。'
-      : error instanceof TypeError
-        ? '此頁無法讀取清單。請確認紀錄器 Wi-Fi；若原始清單可開啟，可能是瀏覽器的跨來源限制。'
-        : error.message;
+    const reason = error instanceof TypeError
+      ? '此頁無法讀取清單。請確認紀錄器 Wi-Fi；若原始清單可開啟，可能是瀏覽器的跨來源限制。'
+      : error.message;
     setStatus('error', '暫時無法讀取', reason + (snapshot ? ' 目前顯示上次清單。' : ''));
   } finally {
-    clearTimeout(timeout);
     for (const button of connectButtons) button.disabled = false;
+  }
+}
+
+function parseFirmwareVersion(body) {
+  const text = body.trim();
+  let command, status, version;
+  if (text.startsWith('<') && !/<!DOCTYPE/i.test(text)) {
+    const root = new DOMParser().parseFromString(text, 'application/xml').documentElement;
+    if (root?.localName === 'Function') {
+      [command, status, version] = ['Cmd', 'Status', 'String']
+        .map(tag => root.querySelector(tag)?.textContent.trim());
+    }
+  } else {
+    [, command, status, version] = /^(\d+)\s+(-?\d+)(?:\s+(\S+))?$/.exec(text) || [];
+  }
+  if (command !== '3012' || !/^-?\d+$/.test(status || '')) throw new Error('無法辨識版本查詢的回應。');
+  if (status !== '0') throw new Error('紀錄器回報版本查詢狀態 ' + status + '。');
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/.test(version || '')) throw new Error('回應中沒有可辨識的韌體版本。');
+  return version;
+}
+
+async function readFirmware() {
+  const button = $('#read-firmware');
+  const version = $('#firmware-version');
+  const status = $('#firmware-status');
+  const fallback = $('#firmware-direct');
+  button.disabled = true;
+  version.textContent = '讀取中…';
+  status.hidden = true;
+  fallback.hidden = true;
+  try {
+    version.textContent = parseFirmwareVersion(await readDeviceText(VERSION_QUERY));
+    status.textContent = '已從紀錄器讀取韌體版本。';
+  } catch (error) {
+    version.textContent = '讀取失敗';
+    status.textContent = error instanceof TypeError
+      ? '此頁無法讀取版本。確認已加入紀錄器 Wi-Fi，再試直接開啟查詢。' : error.message;
+    fallback.hidden = false;
+  } finally {
+    status.hidden = false;
+    button.disabled = false;
   }
 }
 
@@ -253,6 +304,8 @@ function refreshOnReturn() {
 }
 
 $('#original').href = DIRECTORY.href;
+$('#firmware-direct').href = VERSION_QUERY.href;
+$('#read-firmware').addEventListener('click', readFirmware);
 for (const button of connectButtons) button.addEventListener('click', readDirectory);
 window.addEventListener('hashchange', applyRoute);
 window.addEventListener('online', refreshOnReturn);
