@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src http://192.168.1.254; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>ANGELA 1080 TS 影片清單測試</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    body { margin: 0; }
+    main { max-width: 42rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    h1 { margin: 0 0 .65rem; font-size: clamp(1.4rem, 5vw, 2rem); }
+    p { line-height: 1.55; }
+    button { font: inherit; font-weight: 650; padding: .65rem 1rem; cursor: pointer; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; }
+    #files { list-style: none; margin: 0; padding: 0; }
+    #files li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+      gap: .55rem 1rem; padding: .8rem 0; border-bottom: 1px solid GrayText; }
+    #files a { font-weight: 600; overflow-wrap: anywhere; }
+    .metadata { font-size: .9rem; color: GrayText; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>ANGELA 1080 TS 影片清單測試</h1>
+    <p>連上紀錄器 Wi-Fi 後讀取清單。點檔名即可交由 Safari 處理下載。</p>
+    <nav aria-label="影片清單">
+      <button type="button" id="load">讀取清單</button>
+      <a id="open-directory" target="_blank" rel="noopener noreferrer">直接開啟原始清單</a>
+    </nav>
+    <p id="status" role="status"></p>
+    <ul id="files" aria-label="影片"></ul>
+  </main>
+  <script>
+    'use strict';
+
+    const directory = new URL('http://192.168.1.254/NOVATEK/MOVIE');
+    const clipPattern = /^\d{4}_\d{4}_\d{6}_\d+[AB]\.TS$/i;
+    const load = document.querySelector('#load');
+    const status = document.querySelector('#status');
+    const files = document.querySelector('#files');
+    document.querySelector('#open-directory').href = directory.href;
+
+    function readClipRows(html) {
+      // Parse in an inert template. The original links and forms stay detached.
+      const template = document.createElement('template');
+      template.innerHTML = html;
+
+      const clips = new Map();
+      for (const row of template.content.querySelectorAll('table tr')) {
+        const [first, size, time] = row.cells;
+        const name = first?.querySelector('a')?.textContent.trim();
+        if (!name || !clipPattern.test(name) || !size || !time) continue;
+        clips.set(name, { name, size: size.textContent.trim(), time: time.textContent.trim() });
+      }
+      return [...clips.values()].sort((left, right) => right.name.localeCompare(left.name));
+    }
+
+    function showClips(clips) {
+      for (const clip of clips) {
+        const row = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = new URL(encodeURIComponent(clip.name), directory.href + '/').href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = clip.name;
+        const details = document.createElement('span');
+        details.className = 'metadata';
+        details.textContent = [clip.size, clip.time].filter(Boolean).join(' · ');
+        row.append(link, details);
+        files.append(row);
+      }
+    }
+
+    load.addEventListener('click', async () => {
+      load.disabled = true;
+      files.replaceChildren();
+      status.textContent = '正在讀取影片清單…';
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      try {
+        const response = await fetch(directory, {
+          cache: 'no-store',
+          credentials: 'omit',
+          redirect: 'error',
+          signal: controller.signal
+        });
+        if (!response.ok) {
+          status.textContent = '紀錄器回傳 HTTP ' + response.status + '。';
+          return;
+        }
+        const clips = readClipRows(await response.text());
+        showClips(clips);
+        status.textContent = clips.length
+          ? '讀到 ' + clips.length + ' 段影片。'
+          : '收到回應，但未找到符合本次實測檔名格式的影片。';
+      } catch {
+        status.textContent = controller.signal.aborted
+          ? '讀取逾時。請確認 iPhone 還連著紀錄器 Wi-Fi。'
+          : '此頁無法讀取清單。可用「直接開啟原始清單」確認，再查 Safari 的跨來源或網路限制。';
+      } finally {
+        clearTimeout(timeout);
+        load.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
