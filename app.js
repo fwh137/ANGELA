@@ -9,6 +9,8 @@ const connectButtons = [$('#refresh'), $('#test-connection')];
 const list = $('#clips');
 const empty = $('#empty');
 const search = $('#search');
+const previewDialog = $('#preview');
+const previewPlayer = $('#preview-player');
 const stampFormatter = new Intl.DateTimeFormat('zh-TW', {
   month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false
 });
@@ -17,6 +19,7 @@ let connection = snapshot ? 'cached' : 'idle';
 let lastAttempt = 0;
 let selectedChannel = 'all';
 let newestFirst = true;
+let activePreview = null;
 
 function applyRoute() {
   const section = location.hash === '#connection' ? 'connection' : 'videos';
@@ -65,6 +68,68 @@ function clipUrl(name) {
   return new URL(encodeURIComponent(name), DIRECTORY.href + '/').href;
 }
 
+function releasePreview() {
+  if (!activePreview) return;
+  const { video, timer } = activePreview;
+  activePreview = null;
+  clearTimeout(timer);
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  previewPlayer.replaceChildren();
+}
+
+function openPreview(name) {
+  if (!CLIP_PATTERN.test(name)) return;
+  releasePreview();
+  const video = document.createElement('video');
+  video.controls = true;
+  video.playsInline = true;
+  video.preload = 'none';
+  video.setAttribute('aria-label', '記憶卡影片播放器');
+
+  const source = clipUrl(name);
+  const status = $('#preview-status');
+  $('#preview-filename').textContent = name;
+  $('#preview-download').href = source;
+  previewPlayer.replaceChildren(video);
+  status.textContent = '正在請求影片…';
+  if (!previewDialog.open) previewDialog.showModal();
+
+  const isCurrent = () => activePreview?.video === video && previewDialog.open;
+  const timer = setTimeout(() => {
+    if (isCurrent()) status.textContent = '等待影片回應。可確認 Wi-Fi 後再按播放鍵，或嘗試下載。';
+  }, 12000);
+  activePreview = { video, timer };
+  let hasPlayed = false;
+
+  video.addEventListener('playing', () => {
+    if (!isCurrent() || hasPlayed) return;
+    hasPlayed = true;
+    clearTimeout(timer);
+    status.textContent = '影片已開始播放。可以試著拖曳進度。';
+  });
+  video.addEventListener('seeked', () => {
+    if (!isCurrent() || video.currentTime <= 0) return;
+    const seconds = Math.floor(video.currentTime);
+    const time = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+    status.textContent = '已跳到 ' + time + '。';
+  });
+  video.addEventListener('error', () => {
+    if (!isCurrent()) return;
+    clearTimeout(timer);
+    const code = video.error?.code;
+    status.textContent = '這段影片暫時無法播放' + (code ? '（代碼 ' + code + '）' : '') + '。可嘗試下載。';
+  });
+
+  video.src = source;
+  video.play().catch(error => {
+    if (isCurrent() && error.name === 'NotAllowedError') {
+      status.textContent = '請按播放器內的播放鍵開始。';
+    }
+  });
+}
+
 function createRow(clip) {
   const row = document.createElement('li');
   row.className = 'clip';
@@ -82,6 +147,14 @@ function createRow(clip) {
     metadata.append(item);
   }
   main.append(name, metadata);
+  const actions = document.createElement('div');
+  actions.className = 'media-actions';
+  const preview = document.createElement('button');
+  preview.className = 'secondary';
+  preview.type = 'button';
+  preview.textContent = '試播';
+  preview.setAttribute('aria-label', '試播 ' + clip.name);
+  preview.addEventListener('click', () => openPreview(clip.name));
   const download = document.createElement('a');
   download.className = 'download';
   download.href = clipUrl(clip.name);
@@ -89,7 +162,8 @@ function createRow(clip) {
   download.rel = 'noopener noreferrer';
   download.textContent = '下載';
   download.setAttribute('aria-label', '下載 ' + clip.name);
-  row.append(main, download);
+  actions.append(preview, download);
+  row.append(main, actions);
   return row;
 }
 
@@ -116,7 +190,7 @@ function renderCollection() {
   if (!snapshot) {
     $('#empty-title').textContent = connection === 'loading' ? '正在讀取影片' : '清單尚未載入';
     $('#empty-text').textContent = connection === 'error'
-      ? '可以前往「連線與診斷」，確認 Wi-Fi 或使用已知的檔名下載。'
+      ? '可以前往「連線與診斷」，確認 Wi-Fi 或用已知檔名試播。'
       : '在 iPhone 的「設定 → Wi-Fi」加入 ANGELA SAFETY，再回來按「讀取清單」。';
   } else if (snapshot.clips.length > 0) {
     $('#empty-title').textContent = '沒有符合條件的影片';
@@ -199,10 +273,12 @@ $('#sort').addEventListener('click', event => {
 });
 
 const filename = $('#filename');
+const manualActions = $('#manual-actions');
+const manualPreview = $('#manual-preview');
 const manualDownload = $('#manual-download');
 const manualStatus = $('#manual-status');
 filename.addEventListener('input', () => {
-  manualDownload.hidden = true;
+  manualActions.hidden = true;
   manualDownload.removeAttribute('href');
   manualStatus.hidden = true;
 });
@@ -215,8 +291,13 @@ $('#manual').addEventListener('submit', event => {
     return;
   }
   manualDownload.href = clipUrl(name);
-  manualDownload.hidden = false;
-  manualDownload.focus();
+  manualActions.hidden = false;
+  manualPreview.focus();
+});
+manualPreview.addEventListener('click', () => openPreview(filename.value.trim()));
+$('#preview-close').addEventListener('click', () => previewDialog.close());
+previewDialog.addEventListener('close', () => {
+  if (!previewDialog.open) releasePreview();
 });
 
 if (snapshot) {

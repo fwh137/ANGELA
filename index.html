@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101411">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src http://192.168.1.254; img-src 'self'; script-src 'self'; style-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src http://192.168.1.254; media-src http://192.168.1.254; img-src 'self'; script-src 'self'; style-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>ANGELA 1080 TS · 行車錄影</title>
   <link rel="icon" href="./icon-192.png">
@@ -95,15 +95,18 @@
         </section>
 
         <section class="diagnostic">
-          <h2>用檔名下載</h2>
+          <h2>用檔名試播或下載</h2>
           <p class="muted">清單讀不到時，可以輸入一段已知的 .TS 檔名。</p>
           <form class="manual" id="manual">
             <label class="sr-only" for="filename">既有影片的完整檔名</label>
             <input id="filename" name="filename" type="text" placeholder="輸入既有影片的完整檔名" required autocomplete="off" autocapitalize="off" spellcheck="false">
-            <button class="secondary" type="submit">準備下載</button>
+            <button class="secondary" type="submit">確認檔名</button>
           </form>
           <p class="manual-status" id="manual-status" role="status" hidden></p>
-          <a id="manual-download" class="download" target="_blank" rel="noopener noreferrer" hidden>下載這段影片</a>
+          <div id="manual-actions" class="media-actions" hidden>
+            <button id="manual-preview" class="secondary" type="button">試播這段影片</button>
+            <a id="manual-download" class="download" target="_blank" rel="noopener noreferrer">下載這段影片</a>
+          </div>
           <details>
             <summary>紀錄器的原始清單</summary>
             <p class="muted">原始頁面有刪除與上傳控制。查資料時可從左欄讀取檔名。</p>
@@ -120,5 +123,19 @@
       <p class="sr-only" id="announcement" role="status"></p>
     </main>
   </div>
+  <dialog class="preview" id="preview" aria-labelledby="preview-title">
+    <div class="preview-heading">
+      <div>
+        <h2 id="preview-title">記憶卡影片試播</h2>
+        <p class="muted" id="preview-filename"></p>
+      </div>
+      <button class="secondary" type="button" id="preview-close" autofocus>關閉</button>
+    </div>
+    <div class="preview-player" id="preview-player"></div>
+    <div class="preview-footer">
+      <p class="muted" id="preview-status" role="status"></p>
+      <a id="preview-download" class="download" target="_blank" rel="noopener noreferrer">下載</a>
+    </div>
+  </dialog>
 </body>
 </html>

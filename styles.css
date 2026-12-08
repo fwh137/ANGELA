@@ -96,7 +96,16 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .clip-main { min-width: 0; }
 .clip-name { display: block; overflow-wrap: anywhere; font-size: .94rem; font-weight: 700; }
 .clip-meta { display: flex; flex-wrap: wrap; gap: .35rem .75rem; align-items: center; margin-top: .27rem; color: var(--muted); font-size: .87rem; }
-.clip .download { min-height: 2.55rem; padding-inline: .7rem; }
+.media-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .4rem; }
+.clip .media-actions > * { min-height: 2.55rem; padding-inline: .7rem; }
+.preview { width: min(calc(100% - 2rem), 40rem); max-height: calc(100% - 2rem); padding: 1rem; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: .9rem; }
+.preview::backdrop { background: rgb(0 0 0 / .72); }
+.preview-heading, .preview-footer { display: flex; align-items: center; justify-content: space-between; gap: .65rem; }
+.preview-heading { margin-bottom: .8rem; }
+#preview-filename { margin-top: .2rem; overflow-wrap: anywhere; }
+.preview-player { overflow: hidden; border-radius: .58rem; background: #070907; }
+.preview-player video { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 54vh; object-fit: contain; }
+.preview-footer { margin-top: .8rem; }
 .diagnostic { margin-bottom: 1rem; padding: 1rem 1.15rem 1.2rem; background: var(--panel); border: 1px solid var(--line); border-radius: .9rem; }
 .diagnostic h2 { margin-bottom: .65rem; }
 .device { margin: 0 0 .8rem; }
@@ -105,7 +114,7 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .device dd { margin: 0; overflow-wrap: anywhere; }
 .manual { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem; margin-top: .7rem; }
 .manual-status { margin-top: .65rem; line-height: 1.5; color: var(--warning); }
-#manual-download { margin-top: .65rem; }
+#manual-actions { justify-content: flex-start; margin-top: .65rem; }
 details { margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--line); }
 summary { width: fit-content; cursor: pointer; font-weight: 650; }
 details p { margin-block: .55rem; }
