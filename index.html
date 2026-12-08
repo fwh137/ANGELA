@@ -100,6 +100,25 @@
           <p class="muted" id="firmware-status" role="status" hidden></p>
         </section>
 
+        <section class="diagnostic" id="same-origin" aria-labelledby="same-origin-title">
+          <h2 id="same-origin-title">在 Safari 開啟唯讀相簿</h2>
+          <p class="muted">如果紀錄器原始清單打得開，可以在原始頁使用「ANGELA 唯讀」書籤瀏覽、試播和下載。</p>
+          <details id="bookmark-help">
+            <summary>設定一次 Safari 書籤</summary>
+            <ol class="bookmark-steps">
+              <li>在 Safari 按「分享 → 加入書籤」，將目前這頁存成「ANGELA 唯讀」。</li>
+              <li>按下方「複製書籤程式」。在 Safari 的書籤列表編輯「ANGELA 唯讀」，把網址整欄換成剛複製的內容。</li>
+              <li>連上紀錄器 Wi-Fi，開啟下方的影片目錄。等清單出現，再從 Safari 書籤點「ANGELA 唯讀」。</li>
+            </ol>
+            <div class="media-actions diagnostic-actions">
+              <button class="secondary" id="copy-bookmark" type="button">複製書籤程式</button>
+              <a class="text-link" id="recorder-directory" target="_blank" rel="noopener noreferrer">開啟紀錄器影片目錄</a>
+            </div>
+            <p class="muted" id="bookmark-status" role="status" hidden></p>
+            <textarea id="bookmark-code" aria-label="ANGELA 唯讀書籤程式" rows="3" readonly hidden></textarea>
+          </details>
+        </section>
+
         <section class="diagnostic">
           <h2>用檔名試播或下載</h2>
           <p class="muted">清單讀不到時，可以輸入一段已知的 .TS 檔名。</p>

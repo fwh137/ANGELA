@@ -1,3 +1,5 @@
+import { createRecorderBookmark } from './recorder-bookmark.js';
+
 const DIRECTORY = new URL('http://192.168.1.254/NOVATEK/MOVIE');
 const VERSION_QUERY = new URL('/?custom=1&cmd=3012', DIRECTORY);
 const CLIP_PATTERN = /^\d{4}_\d{4}_\d{6}_\d+([AB])\.TS$/i;
@@ -191,7 +193,7 @@ function renderCollection() {
   if (!snapshot) {
     $('#empty-title').textContent = connection === 'loading' ? '正在讀取影片' : '清單尚未載入';
     $('#empty-text').textContent = connection === 'error'
-      ? '可以前往「連線與診斷」，確認 Wi-Fi 或用已知檔名試播。'
+      ? '若紀錄器的原始清單可開啟，可到「連線與診斷」使用 Safari 唯讀相簿。'
       : '在 iPhone 的「設定 → Wi-Fi」加入 ANGELA SAFETY，再回來按「讀取清單」。';
   } else if (snapshot.clips.length > 0) {
     $('#empty-title').textContent = '沒有符合條件的影片';
@@ -250,7 +252,7 @@ async function readDirectory() {
     setStatus('ready', '清單已讀取', '收到紀錄器回應，共 ' + snapshot.clips.length + ' 段符合格式的影片。');
   } catch (error) {
     const reason = error instanceof TypeError
-      ? '此頁無法讀取清單。請確認紀錄器 Wi-Fi；若原始清單可開啟，可能是瀏覽器的跨來源限制。'
+      ? '此網頁讀不到清單。若原始清單能開啟，請使用下方的 Safari 唯讀相簿。'
       : error.message;
     setStatus('error', '暫時無法讀取', reason + (snapshot ? ' 目前顯示上次清單。' : ''));
   } finally {
@@ -304,8 +306,26 @@ function refreshOnReturn() {
 }
 
 $('#original').href = DIRECTORY.href;
+$('#recorder-directory').href = DIRECTORY.href;
 $('#firmware-direct').href = VERSION_QUERY.href;
 $('#read-firmware').addEventListener('click', readFirmware);
+
+const bookmarkCode = $('#bookmark-code');
+bookmarkCode.value = createRecorderBookmark(DIRECTORY.origin, DIRECTORY.pathname);
+$('#copy-bookmark').addEventListener('click', async () => {
+  const status = $('#bookmark-status');
+  status.hidden = false;
+  try {
+    await navigator.clipboard.writeText(bookmarkCode.value);
+    bookmarkCode.hidden = true;
+    status.textContent = '已複製。請貼到「ANGELA 唯讀」書籤的網址欄。';
+  } catch {
+    bookmarkCode.hidden = false;
+    bookmarkCode.focus();
+    bookmarkCode.select();
+    status.textContent = '請手動全選並複製下方程式，再貼到書籤的網址欄。';
+  }
+});
 for (const button of connectButtons) button.addEventListener('click', readDirectory);
 window.addEventListener('hashchange', applyRoute);
 window.addEventListener('online', refreshOnReturn);
