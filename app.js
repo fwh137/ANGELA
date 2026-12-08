@@ -312,8 +312,13 @@ $('#firmware-direct').href = VERSION_QUERY.href;
 $('#read-firmware').addEventListener('click', readFirmware);
 
 const bookmarkCode = $('#bookmark-code');
-bookmarkCode.value = createRecorderBookmark(DIRECTORY.origin, DIRECTORY.pathname);
-$('#copy-bookmark').addEventListener('click', async () => {
+const copyBookmark = $('#copy-bookmark');
+copyBookmark.disabled = true;
+createRecorderBookmark(DIRECTORY.origin, DIRECTORY.pathname).then(code => {
+  bookmarkCode.value = code;
+  copyBookmark.disabled = false;
+});
+copyBookmark.addEventListener('click', async () => {
   const status = $('#bookmark-status');
   status.hidden = false;
   try {

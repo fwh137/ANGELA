@@ -1,10 +1,36 @@
-export function createRecorderBookmark(origin, path) {
-  return 'javascript:' + encodeURIComponent(
-    '(' + showRecorderAlbum.toString() + ')(' + JSON.stringify(origin) + ',' + JSON.stringify(path) + ')'
-  );
+export async function createRecorderBookmark(origin, path) {
+  const libraryUrl = new URL('./vendor/mpegts-1.8.0.js', import.meta.url).href;
+  const integrity = 'sha384-0ULWmWrXKR9cXZCzOnbU6u30SGYIR9sB/zwIXPanKhS9yOFMvpssfdX9O7agZO2A';
+  const albumCode = '(' + showRecorderAlbum.toString() + ')(...' + JSON.stringify([origin, path, libraryUrl, integrity]) + ')';
+  try {
+    const stream = new Blob([albumCode]).stream().pipeThrough(new CompressionStream('gzip'));
+    const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    const compressed = btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));
+    const bootstrap = 'void(' + launchAlbum.toString().replace(/\n\s*/g, ' ') + ')(' + JSON.stringify(compressed) + ')';
+    return 'javascript:' + encodeURIComponent(bootstrap);
+  } catch {
+    return 'javascript:' + encodeURIComponent(albumCode);
+  }
 }
 
-function showRecorderAlbum(origin, path) {
+async function launchAlbum(encoded) {
+  try {
+    const bytes = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const code = await new Response(stream).arrayBuffer();
+    const address = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+    const script = document.createElement('script');
+    const clean = () => { URL.revokeObjectURL(address); script.remove(); };
+    script.onload = clean;
+    script.onerror = () => { clean(); alert('Safari 未能開啟新版 ANGELA 唯讀相簿。'); };
+    script.src = address;
+    document.head.append(script);
+  } catch {
+    alert('這個 Safari 版本無法讀取新版 ANGELA 書籤。');
+  }
+}
+
+function showRecorderAlbum(origin, path, libraryUrl, integrity) {
   if (location.origin !== origin || location.pathname.replace(/\/+$/, '') !== path || location.search) {
     alert('請先在 Safari 開啟紀錄器的影片目錄，再使用 ANGELA 唯讀書籤。');
     return;
@@ -44,14 +70,147 @@ function showRecorderAlbum(origin, path) {
   const video = create('video', '', 'display:block;width:100%;aspect-ratio:16/9;max-height:52vh;background:#080b08;');
   video.controls = true;
   video.playsInline = true;
+  video.disableRemotePlayback = true;
   video.preload = 'none';
   const playerStatus = create('p', '', 'overflow-wrap:anywhere;');
+  let libraryPromise;
+  let active = null;
   playerStatus.setAttribute('role', 'status');
-  video.addEventListener('playing', () => { playerStatus.textContent = '影片已開始播放。'; });
+  video.addEventListener('playing', () => {
+    if (!active || active.playing) return;
+    active.playing = true;
+    playerStatus.textContent = '已開始從紀錄器播放。' + (active.range ? '可試著拖曳進度。' : '紀錄器未回傳分段資料。');
+  });
+  video.addEventListener('seeked', () => {
+    if (active?.playing && video.currentTime >= 1) playerStatus.textContent = '已跳到 ' + Math.floor(video.currentTime) + ' 秒。';
+  });
   video.addEventListener('error', () => {
-    playerStatus.textContent = '無法直接播放（代碼 ' + (video.error?.code || '未知') + '）。可以嘗試下載。';
+    if (active && video.error) playerStatus.textContent = 'Safari 回報播放錯誤（代碼 ' + video.error.code + '）。可嘗試下載。';
   });
   preview.append(video, playerStatus);
+
+  const cacheKey = 'angela-recorder-player-' + integrity;
+  function loadScript(address) {
+    return new Promise((resolve, reject) => {
+      const script = create('script');
+      script.integrity = integrity;
+      script.crossOrigin = 'anonymous';
+      script.referrerPolicy = 'no-referrer';
+      script.onload = () => {
+        script.remove();
+        if (typeof window.mpegts?.createPlayer === 'function') resolve(window.mpegts);
+        else reject(new Error('播放器程式無法使用。'));
+      };
+      script.onerror = () => {
+        script.remove();
+        reject(new Error('播放器程式讀取失敗。'));
+      };
+      script.src = address;
+      document.head.append(script);
+    });
+  }
+
+  async function loadStoredCode(code) {
+    const objectUrl = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+    try {
+      return await loadScript(objectUrl);
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  async function preparePlayer() {
+    let saved;
+    try { saved = localStorage.getItem(cacheKey); } catch {}
+    if (saved) {
+      try { return await loadStoredCode(saved); } catch {
+        try { localStorage.removeItem(cacheKey); } catch {}
+      }
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch(libraryUrl, {
+        mode: 'cors', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+        integrity, signal: controller.signal
+      });
+      if (!response.ok) throw new Error('播放器下載失敗。');
+      const code = await response.text();
+      const mpegts = await loadStoredCode(code);
+      try { localStorage.setItem(cacheKey, code); } catch {}
+      return mpegts;
+    } catch {
+      throw new Error('播放器尚未準備。首次試播請保留行動數據，再試一次。');
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  async function readsRanges(source, controller) {
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch(source, {
+        headers: { Range: 'bytes=0-187' }, credentials: 'omit', redirect: 'error',
+        cache: 'no-store', signal: controller.signal
+      });
+      response.body?.cancel().catch(() => {});
+      if (!response.ok) throw new Error('紀錄器回傳 HTTP ' + response.status + '。');
+      return response.status === 206 && /^bytes 0-\d+\//i.test(response.headers.get('Content-Range') || '');
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  function stopPlayback() {
+    const previous = active;
+    active = null;
+    previous?.controller.abort();
+    previous?.player?.destroy();
+    video.hidden = true;
+  }
+
+  async function playClip(source, name) {
+    stopPlayback();
+    preview.hidden = false;
+    playerStatus.textContent = '正在準備播放器…';
+    preview.scrollIntoView({ block: 'nearest' });
+    const current = { controller: new AbortController(), player: null, playing: false, range: false };
+    active = current;
+    try {
+      libraryPromise ||= preparePlayer().catch(error => {
+        libraryPromise = null;
+        throw error;
+      });
+      const mpegts = await libraryPromise;
+      if (active !== current) return;
+      if (!mpegts.isSupported()) throw new Error('這個瀏覽器未提供轉封裝播放所需的影片功能。');
+      playerStatus.textContent = '正在讀取 ' + name + '…';
+      current.range = await readsRanges(source, current.controller);
+      if (active !== current) return;
+      current.player = mpegts.createPlayer({ type: 'mpegts', isLive: false, url: source }, {
+        enableWorker: false, enableWorkerForMSE: false, lazyLoad: current.range,
+        lazyLoadMaxDuration: 30, lazyLoadRecoverDuration: 10,
+        autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 45, autoCleanupMinBackwardDuration: 20
+      });
+      current.player.on(mpegts.Events.ERROR, (type, detail) => {
+        if (active === current) playerStatus.textContent = '串流播放失敗（' + (detail || type) + '）。可嘗試下載。';
+      });
+      current.player.attachMediaElement(video);
+      video.hidden = false;
+      current.player.load();
+      current.player.play().catch(error => {
+        if (active === current && error.name === 'NotAllowedError') playerStatus.textContent = '請按播放器內的播放鍵。';
+      });
+    } catch (error) {
+      if (active === current) {
+        const timedOut = current.controller.signal.aborted;
+        stopPlayback();
+        playerStatus.textContent = timedOut
+          ? '等候紀錄器影片逾時。' : error.message;
+      }
+    }
+  }
 
   const list = create('ul', '', 'padding:0;margin:0;list-style:none;');
   for (const [name, meta] of [...clips.entries()].sort((a, b) => b[0].localeCompare(a[0]))) {
@@ -60,17 +219,9 @@ function showRecorderAlbum(origin, path) {
     const label = create('strong', name, 'display:block;overflow-wrap:anywhere;');
     const detail = create('small', [meta.size, meta.time].filter(Boolean).join(' · '), 'display:block;margin:.2rem 0 .45rem;color:#b5c1b5;');
     const actions = create('div', '', 'display:flex;gap:.45rem;');
-    const play = create('button', '試播', controlStyle);
+    const play = create('button', '邊讀邊播', controlStyle);
     play.type = 'button';
-    play.addEventListener('click', () => {
-      preview.hidden = false;
-      playerStatus.textContent = '正在讀取 ' + name + '…';
-      video.src = source;
-      preview.scrollIntoView({ block: 'nearest' });
-      video.play().catch(error => {
-        if (error.name === 'NotAllowedError') playerStatus.textContent = '請按播放器內的播放鍵。';
-      });
-    });
+    play.addEventListener('click', () => playClip(source, name));
     const download = create('a', '下載', controlStyle);
     download.href = source;
     download.target = '_blank';
@@ -80,13 +231,17 @@ function showRecorderAlbum(origin, path) {
     list.append(row);
   }
   dialog.append(heading, summary, preview, list);
+  let addedViewport;
+  if (!document.querySelector('meta[name="viewport"]')) {
+    addedViewport = create('meta');
+    addedViewport.name = 'viewport';
+    addedViewport.content = 'width=device-width, initial-scale=1';
+    document.head.append(addedViewport);
+  }
   dialog.addEventListener('close', () => {
-    video.pause();
-    if (video.hasAttribute('src')) {
-      video.removeAttribute('src');
-      video.load();
-    }
+    stopPlayback();
     dialog.remove();
+    addedViewport?.remove();
   }, { once: true });
   document.body.append(dialog);
   dialog.showModal();

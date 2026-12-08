@@ -1,4 +1,4 @@
-const CACHE = 'angela-1080-ts-shell-v6';
+const CACHE = 'angela-1080-ts-shell-v7';
 const base = self.registration.scope;
 const index = new URL('./index.html', base).href;
 const shell = new Set([
