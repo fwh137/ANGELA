@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101411">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src http://192.168.1.254; media-src http://192.168.1.254; img-src 'self'; script-src 'self'; style-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src http://192.168.1.254 blob:; media-src http://192.168.1.254 blob:; img-src 'self'; script-src 'self'; style-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>ANGELA 1080 TS · 行車錄影</title>
   <link rel="icon" href="./icon-192.png">
@@ -136,6 +136,18 @@
             <summary>紀錄器的原始清單</summary>
             <p class="muted">原始頁面有刪除與上傳控制。查資料時可從左欄讀取檔名。</p>
             <a class="text-link" id="original" target="_blank" rel="noopener noreferrer">開啟原始清單</a>
+          </details>
+        </section>
+
+        <section class="diagnostic">
+          <h2>本機影片播放測試</h2>
+          <details id="local-ts-panel">
+            <summary>試播手機裡的 .TS</summary>
+            <p class="muted">選一段已下載的 .TS，測試 Safari 能否重新封裝並播放。影片只在手機上處理。</p>
+            <label class="sr-only" for="local-ts-file">選擇已下載的 .TS 影片</label>
+            <input id="local-ts-file" type="file" accept=".ts,video/mp2t">
+            <p class="muted" id="local-ts-status" role="status" hidden></p>
+            <video id="local-ts-video" controls playsinline disableremoteplayback preload="none" aria-label="本機 TS 試播播放器" hidden></video>
           </details>
         </section>
 

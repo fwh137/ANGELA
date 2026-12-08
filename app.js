@@ -1,4 +1,5 @@
 import { createRecorderBookmark } from './recorder-bookmark.js';
+import { initLocalTsPlayer } from './local-ts.js';
 
 const DIRECTORY = new URL('http://192.168.1.254/NOVATEK/MOVIE');
 const VERSION_QUERY = new URL('/?custom=1&cmd=3012', DIRECTORY);
@@ -379,6 +380,7 @@ if (snapshot) {
   renderCollection();
 }
 applyRoute();
+initLocalTsPlayer();
 
 const offline = $('#offline');
 if ('serviceWorker' in navigator) {

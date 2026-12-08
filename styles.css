@@ -113,6 +113,9 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .bookmark-steps { margin: .55rem 0; padding-inline-start: 1.35rem; color: var(--muted); line-height: 1.65; }
 .bookmark-steps li + li { margin-top: .4rem; }
 #bookmark-code { display: block; width: 100%; margin-top: .5rem; padding: .5rem; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: .5rem; }
+#local-ts-panel { border-top: 0; margin-top: 0; padding-top: 0; }
+#local-ts-status { margin-top: .55rem; }
+#local-ts-video { display: block; width: 100%; max-height: 54vh; margin-top: .65rem; border-radius: .6rem; background: #070907; }
 .device { margin: 0 0 .8rem; }
 .device div { display: grid; grid-template-columns: minmax(5rem, 8rem) minmax(0, 1fr); gap: .6rem; padding: .65rem 0; border-bottom: 1px solid var(--line); }
 .device dt { color: var(--muted); font-size: .94rem; }
